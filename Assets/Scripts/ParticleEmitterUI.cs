@@ -22,6 +22,22 @@ public class ParticleEmitterUI : MonoBehaviour
     public TMP_InputField speedInput;
     /// \brief Pole kąta rozrzutu.
     public TMP_InputField spreadInput;
+    /// \brief Pole skali cząstek.
+    public TMP_InputField sizeInput;
+    /// \brief Suwak czerwieni cząstek.
+    public Slider redSlider;
+    /// \brief Suwak zieleni cząstek.
+    public Slider greenSlider;
+    /// \brief Suwak niebieskiego cząstek.
+    public Slider blueSlider;
+    /// \brief Podgląd koloru cząstek.
+    public Image colorPreview;
+    /// \brief Sekcja ustawień emisji.
+    public GameObject emissionSettings;
+    /// \brief Sekcja wyglądu cząstek.
+    public GameObject appearanceSettings;
+    /// \brief Przycisk zmiany sekcji.
+    public Button appearanceButton;
     /// \brief Licznik aktywnych cząstek.
     public TMP_Text aliveCountText;
     /// \brief Przycisk usuwania cząstek.
@@ -40,6 +56,11 @@ public class ParticleEmitterUI : MonoBehaviour
         if (lifetimeInput) lifetimeInput.onEndEdit.AddListener(ChangeLifetime);
         if (speedInput) speedInput.onEndEdit.AddListener(ChangeSpeed);
         if (spreadInput) spreadInput.onEndEdit.AddListener(ChangeSpread);
+        if (sizeInput) sizeInput.onEndEdit.AddListener(ChangeSize);
+        if (redSlider) redSlider.onValueChanged.AddListener(ChangeColor);
+        if (greenSlider) greenSlider.onValueChanged.AddListener(ChangeColor);
+        if (blueSlider) blueSlider.onValueChanged.AddListener(ChangeColor);
+        if (appearanceButton) appearanceButton.onClick.AddListener(SwitchSettings);
         if (clearParticlesButton) clearParticlesButton.onClick.AddListener(ClearParticles);
         Hide();
     }
@@ -58,6 +79,13 @@ public class ParticleEmitterUI : MonoBehaviour
         SetText(lifetimeInput, selected.lifetime);
         SetText(speedInput, selected.initialSpeed);
         SetText(spreadInput, selected.spread);
+        SetText(sizeInput, selected.ParticleSize);
+        // Kolor wybranego emitera.
+        Color color = selected.ParticleColor;
+        if (redSlider) redSlider.SetValueWithoutNotify(color.r);
+        if (greenSlider) greenSlider.SetValueWithoutNotify(color.g);
+        if (blueSlider) blueSlider.SetValueWithoutNotify(color.b);
+        if (colorPreview) colorPreview.color = color;
         Update();
     }
 
@@ -134,6 +162,41 @@ public class ParticleEmitterUI : MonoBehaviour
         if (TryNumber(text, out float value)) selected.spread = Mathf.Clamp(value, 0f, 180f);
         SetText(spreadInput, selected.spread);
     }
+
+    /// \brief Zmienia skalę cząstek.
+    /// \param text Wpisana skala.
+    void ChangeSize(string text)
+    {
+        if (!selected) return;
+        // Odczytana skala.
+        if (TryNumber(text, out float value)) selected.SetParticleSize(value);
+        SetText(sizeInput, selected.ParticleSize);
+    }
+
+    /// \brief Zmienia kolor cząstek.
+    /// \param _ Wartość zmienionego suwaka.
+    void ChangeColor(float _)
+    {
+        if (!selected || !redSlider || !greenSlider || !blueSlider) return;
+        // Wybrany kolor RGB.
+        Color color = new Color(redSlider.value, greenSlider.value, blueSlider.value);
+        selected.SetParticleColor(color);
+        if (colorPreview) colorPreview.color = color;
+    }
+
+    /// \brief Przełącza sekcję ustawień.
+    void SwitchSettings()
+    {
+        if (!appearanceSettings || !emissionSettings) return;
+        // Widoczność sekcji wyglądu.
+        bool showAppearance = !appearanceSettings.activeSelf;
+        emissionSettings.SetActive(!showAppearance);
+        appearanceSettings.SetActive(showAppearance);
+        // Etykieta zmiany sekcji.
+        TMP_Text label = appearanceButton.GetComponentInChildren<TMP_Text>();
+        if (label) label.text = showAppearance ? "Emission settings" : "Appearance";
+    }
+
     /// \brief Usuwa cząstki emitera.
     void ClearParticles() { if (selected) selected.ClearParticles(); }
 
@@ -164,6 +227,11 @@ public class ParticleEmitterUI : MonoBehaviour
         if (lifetimeInput) lifetimeInput.onEndEdit.RemoveListener(ChangeLifetime);
         if (speedInput) speedInput.onEndEdit.RemoveListener(ChangeSpeed);
         if (spreadInput) spreadInput.onEndEdit.RemoveListener(ChangeSpread);
+        if (sizeInput) sizeInput.onEndEdit.RemoveListener(ChangeSize);
+        if (redSlider) redSlider.onValueChanged.RemoveListener(ChangeColor);
+        if (greenSlider) greenSlider.onValueChanged.RemoveListener(ChangeColor);
+        if (blueSlider) blueSlider.onValueChanged.RemoveListener(ChangeColor);
+        if (appearanceButton) appearanceButton.onClick.RemoveListener(SwitchSettings);
         if (clearParticlesButton) clearParticlesButton.onClick.RemoveListener(ClearParticles);
     }
 }

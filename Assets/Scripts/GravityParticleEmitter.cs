@@ -5,6 +5,15 @@ using UnityEngine;
 [RequireComponent(typeof(PhysicsObject))]
 public class GravityParticleEmitter : MonoBehaviour
 {
+    /// \brief Minimalna skala cząstki.
+    private const float MinParticleSize = 0.1f;
+    /// \brief Maksymalna skala cząstki.
+    private const float MaxParticleSize = 5f;
+    /// \brief Główny kolor materiału.
+    private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    /// \brief Kolor prostego materiału.
+    private static readonly int ColorId = Shader.PropertyToID("_Color");
+
     /// \brief Prefab cząstki.
     public GameObject particlePrefab;
     /// \brief Punkt emisji.
@@ -25,6 +34,12 @@ public class GravityParticleEmitter : MonoBehaviour
     [Range(0, 180)] public float spread = 15f;
     /// \brief Odsunięcie punktu emisji.
     [Min(0)] public float spawnOffset = 0.6f;
+    /// \brief Skala względem prefabu.
+    [SerializeField, Range(MinParticleSize, MaxParticleSize)] private float particleSize = 1f;
+    /// \brief Użycie koloru emitera.
+    [SerializeField] private bool useParticleColor;
+    /// \brief Kolor cząstek emitera.
+    [SerializeField] private Color particleColor = Color.white;
 
     /// \brief Dane cząstki.
     private class Particle
@@ -33,6 +48,10 @@ public class GravityParticleEmitter : MonoBehaviour
         public Rigidbody body;
         /// \brief Wiek cząstki.
         public float age;
+        /// \brief Pierwotna skala cząstki.
+        public Vector3 prefabScale;
+        /// \brief Komponenty renderowania cząstki.
+        public Renderer[] renderers;
     }
 
     /// \brief Aktywne cząstki.
@@ -43,8 +62,16 @@ public class GravityParticleEmitter : MonoBehaviour
     private float emissionCredit;
     /// \brief Stan ostrzeżenia prefabu.
     private bool warnedInvalidPrefab;
+    /// \brief Właściwości koloru instancji.
+    private MaterialPropertyBlock colorBlock;
+    /// \brief Materiały bieżącego renderera.
+    private readonly List<Material> colorMaterials = new List<Material>();
     /// \brief Liczba aktywnych cząstek.
     public int AliveCount => particles.Count;
+    /// \brief Bieżąca skala cząstek.
+    public float ParticleSize => particleSize;
+    /// \brief Bieżący kolor cząstek.
+    public Color ParticleColor => useParticleColor ? particleColor : GetPrefabColor();
 
     /// \brief Symuluje krok cząstek.
     /// \param manager Menedżer grawitacji.
@@ -132,6 +159,18 @@ public class GravityParticleEmitter : MonoBehaviour
         body.useGravity = false;
         body.mass = Mathf.Max(0.01f, particleMass);
 
+        // Dane nowej cząstki.
+        Particle particle = new Particle
+        {
+            body = body,
+            prefabScale = instance.transform.localScale,
+            renderers = instance.GetComponentsInChildren<Renderer>(true)
+        };
+        if (particleSize != 1f)
+            instance.transform.localScale = particle.prefabScale * particleSize;
+        if (useParticleColor)
+            ApplyParticleColor(particle);
+
         // Kierunki są równomiernie losowane w stożku wokół osi +Y.
         // Cosinus kąta odchylenia.
         float cos = Mathf.Lerp(Mathf.Cos(Mathf.Clamp(spread, 0f, 180f) * Mathf.Deg2Rad), 1f, Random.value);
@@ -151,7 +190,95 @@ public class GravityParticleEmitter : MonoBehaviour
             // Kolider cząstki.
             foreach (Collider particleCollider in instance.GetComponentsInChildren<Collider>())
                 Physics.IgnoreCollision(own, particleCollider);
-        particles.Add(new Particle { body = body, age = 0f });
+        particles.Add(particle);
+    }
+
+    /// \brief Zmienia skalę cząstek.
+    /// \param size Nowa skala.
+    public void SetParticleSize(float size)
+    {
+        if (float.IsNaN(size) || float.IsInfinity(size)) return;
+        size = Mathf.Clamp(size, MinParticleSize, MaxParticleSize);
+        if (particleSize == size) return;
+        particleSize = size;
+        // Bieżąca cząstka.
+        foreach (Particle particle in particles)
+        {
+            if (particle.body == null) continue;
+            particle.body.transform.localScale = particle.prefabScale * particleSize;
+            particle.body.WakeUp();
+        }
+        if (particles.Count > 0) Physics.SyncTransforms();
+    }
+
+    /// \brief Zmienia kolor cząstek.
+    /// \param color Nowy kolor.
+    public void SetParticleColor(Color color)
+    {
+        particleColor = color;
+        useParticleColor = true;
+        // Bieżąca cząstka.
+        foreach (Particle particle in particles)
+            ApplyParticleColor(particle);
+    }
+
+    /// \brief Pobiera kolor prefabu.
+    /// \return Kolor materiału.
+    private Color GetPrefabColor()
+    {
+        if (particlePrefab == null) return Color.white;
+        // Renderer prefabu.
+        foreach (Renderer renderer in particlePrefab.GetComponentsInChildren<Renderer>(true))
+        {
+            renderer.GetSharedMaterials(colorMaterials);
+            // Materiał prefabu.
+            foreach (Material material in colorMaterials)
+            {
+                // Identyfikator właściwości koloru.
+                int property = GetColorProperty(material);
+                if (property >= 0) return material.GetColor(property);
+            }
+        }
+        return Color.white;
+    }
+
+    /// \brief Barwi instancję cząstki.
+    /// \param particle Barwiona cząstka.
+    private void ApplyParticleColor(Particle particle)
+    {
+        colorBlock ??= new MaterialPropertyBlock();
+        // Renderer cząstki.
+        foreach (Renderer renderer in particle.renderers)
+        {
+            if (renderer == null) continue;
+            renderer.GetSharedMaterials(colorMaterials);
+            // Indeks materiału.
+            for (int i = 0; i < colorMaterials.Count; i++)
+            {
+                // Materiał cząstki.
+                Material material = colorMaterials[i];
+                // Identyfikator właściwości koloru.
+                int property = GetColorProperty(material);
+                if (property < 0) continue;
+                renderer.GetPropertyBlock(colorBlock, i);
+                if (colorBlock.isEmpty) renderer.GetPropertyBlock(colorBlock);
+                // Kolor zachowujący krycie.
+                Color color = particleColor;
+                color.a = material.GetColor(property).a;
+                colorBlock.SetColor(property, color);
+                renderer.SetPropertyBlock(colorBlock, i);
+            }
+        }
+    }
+
+    /// \brief Wybiera właściwość koloru.
+    /// \param material Materiał renderera.
+    /// \return Identyfikator lub minus jeden.
+    private static int GetColorProperty(Material material)
+    {
+        if (material == null) return -1;
+        if (material.HasProperty(BaseColorId)) return BaseColorId;
+        return material.HasProperty(ColorId) ? ColorId : -1;
     }
 
     /// \brief Aktualizuje ustawienia cząstek.
