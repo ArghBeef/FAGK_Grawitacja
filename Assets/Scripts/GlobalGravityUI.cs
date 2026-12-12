@@ -1,4 +1,5 @@
 using TMPro;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,30 +8,94 @@ public class GlobalGravityUI : MonoBehaviour
     public GravityManager manager;
     public Toggle enabledToggle;
     public TMP_InputField directionX, directionY, directionZ, strengthInput;
+    public TMP_InputField gravitationalConstantInput;
 
     void Start()
     {
-        enabledToggle.isOn = manager.globalGravityEnabled;
-        directionX.text = manager.gravityDirection.x.ToString("F2");
-        directionY.text = manager.gravityDirection.y.ToString("F2");
-        directionZ.text = manager.gravityDirection.z.ToString("F2");
-        strengthInput.text = manager.gravityStrength.ToString("F2");
-        enabledToggle.onValueChanged.AddListener(value => manager.globalGravityEnabled = value);
-        directionX.onEndEdit.AddListener(_ => UpdateDirection());
-        directionY.onEndEdit.AddListener(_ => UpdateDirection());
-        directionZ.onEndEdit.AddListener(_ => UpdateDirection());
-        strengthInput.onEndEdit.AddListener(UpdateStrength);
+        if (manager == null)
+            manager = GravityManager.Instance;
+
+        if (manager == null)
+        {
+            Debug.LogError("GlobalGravityUI: Assign a GravityManager in the Inspector.", this);
+            return;
+        }
+
+        if (enabledToggle != null)
+        {
+            enabledToggle.SetIsOnWithoutNotify(manager.globalGravityEnabled);
+            enabledToggle.onValueChanged.AddListener(SetGravityEnabled);
+        }
+
+        SetupDirection(directionX, manager.gravityDirection.x);
+        SetupDirection(directionY, manager.gravityDirection.y);
+        SetupDirection(directionZ, manager.gravityDirection.z);
+
+        if (strengthInput != null)
+        {
+            strengthInput.SetTextWithoutNotify(manager.gravityStrength.ToString("F2", CultureInfo.InvariantCulture));
+            strengthInput.onEndEdit.AddListener(UpdateStrength);
+        }
+
+        if (gravitationalConstantInput != null)
+        {
+            gravitationalConstantInput.SetTextWithoutNotify(manager.gravitationalConstant.ToString("G7", CultureInfo.InvariantCulture));
+            gravitationalConstantInput.onEndEdit.AddListener(UpdateConstant);
+        }
     }
-    void UpdateDirection()
+
+    void SetupDirection(TMP_InputField field, float value)
     {
-        if (float.TryParse(directionX.text, out float x) &&
-            float.TryParse(directionY.text, out float y) &&
-            float.TryParse(directionZ.text, out float z))
-            manager.gravityDirection = new Vector3(x, y, z);
+        if (field == null) return;
+        field.SetTextWithoutNotify(value.ToString("F2", CultureInfo.InvariantCulture));
+        field.onEndEdit.AddListener(UpdateDirection);
     }
-    void UpdateStrength(string value)
+
+    void SetGravityEnabled(bool value)
     {
-        if (float.TryParse(value, out float strength)) manager.gravityStrength = Mathf.Max(0, strength);
-        strengthInput.SetTextWithoutNotify(manager.gravityStrength.ToString("F2"));
+        if (manager != null) manager.globalGravityEnabled = value;
+    }
+
+    void UpdateDirection(string text)
+    {
+        if (manager == null) return;
+        Vector3 direction = manager.gravityDirection;
+        if (directionX != null && TryNumber(directionX.text, out float x)) direction.x = x;
+        if (directionY != null && TryNumber(directionY.text, out float y)) direction.y = y;
+        if (directionZ != null && TryNumber(directionZ.text, out float z)) direction.z = z;
+        manager.gravityDirection = direction;
+    }
+
+    void UpdateStrength(string text)
+    {
+        if (manager == null) return;
+        if (TryNumber(text, out float value)) manager.gravityStrength = Mathf.Max(0f, value);
+        if (strengthInput != null)
+            strengthInput.SetTextWithoutNotify(manager.gravityStrength.ToString("F2", CultureInfo.InvariantCulture));
+    }
+
+    void UpdateConstant(string text)
+    {
+        if (manager == null) return;
+        if (TryNumber(text, out float value)) manager.SetGravitationalConstant(value);
+        if (gravitationalConstantInput != null)
+            gravitationalConstantInput.SetTextWithoutNotify(manager.gravitationalConstant.ToString("G7", CultureInfo.InvariantCulture));
+    }
+
+    static bool TryNumber(string text, out float value)
+    {
+        return float.TryParse(text.Replace(',', '.'), NumberStyles.Float,
+            CultureInfo.InvariantCulture, out value) &&
+            !float.IsNaN(value) && !float.IsInfinity(value);
+    }
+
+    void OnDestroy()
+    {
+        if (enabledToggle != null) enabledToggle.onValueChanged.RemoveListener(SetGravityEnabled);
+        if (directionX != null) directionX.onEndEdit.RemoveListener(UpdateDirection);
+        if (directionY != null) directionY.onEndEdit.RemoveListener(UpdateDirection);
+        if (directionZ != null) directionZ.onEndEdit.RemoveListener(UpdateDirection);
+        if (strengthInput != null) strengthInput.onEndEdit.RemoveListener(UpdateStrength);
+        if (gravitationalConstantInput != null) gravitationalConstantInput.onEndEdit.RemoveListener(UpdateConstant);
     }
 }

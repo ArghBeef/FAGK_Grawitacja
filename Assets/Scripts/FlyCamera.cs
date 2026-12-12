@@ -40,13 +40,13 @@ public class FlyCamera : MonoBehaviour
             transform.rotation = Quaternion.Euler(pitch, transform.eulerAngles.y, 0f);
         }
 
-        if (keyboard == null) return;
+        if (keyboard == null || ObjectSelector.IsEditingText()) return;
         float forward = (keyboard[forwardKey].isPressed ? 1f : 0f) - (keyboard[backwardKey].isPressed ? 1f : 0f);
         float sideways = (keyboard[rightKey].isPressed ? 1f : 0f) - (keyboard[leftKey].isPressed ? 1f : 0f);
         float vertical = (keyboard[upKey].isPressed ? 1f : 0f) - (keyboard[downKey].isPressed ? 1f : 0f);
         Vector3 direction = transform.forward * forward + transform.right * sideways + Vector3.up * vertical;
         float speed = moveSpeed * (keyboard[sprintKey].isPressed ? sprintMultiplier : 1f);
-        transform.position += direction.normalized * speed * Time.deltaTime;
+        transform.position += direction.normalized * speed * Time.unscaledDeltaTime;
     }
 
     void OnDisable()
