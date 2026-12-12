@@ -1,15 +1,21 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// \brief Sterowanie czasem symulacji.
 public class SimulationController : MonoBehaviour
 {
+    /// \brief Przełącznik symulacji.
     public Toggle simulationToggle;
+    /// \brief Stan początkowy symulacji.
     public bool startRunning = false;
 
+    /// \brief Poprzednia skala czasu.
     private float previousTimeScale;
 
+    /// \brief Stan symulacji.
     public bool IsRunning { get; private set; }
 
+    /// \brief Inicjuje stan symulacji.
     void OnEnable()
     {
         previousTimeScale = Time.timeScale;
@@ -20,6 +26,8 @@ public class SimulationController : MonoBehaviour
         SetSimulationRunning(startRunning);
     }
 
+    /// \brief Przełącza działanie symulacji.
+    /// \param running Stan działania.
     public void SetSimulationRunning(bool running)
     {
         if (!isActiveAndEnabled) return;
@@ -36,12 +44,14 @@ public class SimulationController : MonoBehaviour
             simulationToggle.SetIsOnWithoutNotify(running);
     }
 
+    /// \brief Synchronizuje pozycje obiektów.
     void LateUpdate()
     {
         if (!IsRunning)
             Physics.SyncTransforms();
     }
 
+    /// \brief Przywraca skalę czasu.
     void OnDisable()
     {
         if (simulationToggle != null)

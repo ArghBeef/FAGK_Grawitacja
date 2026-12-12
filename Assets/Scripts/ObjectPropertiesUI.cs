@@ -3,28 +3,49 @@ using UnityEngine;
 using UnityEngine.UI;
 using System.Globalization;
 
+/// \brief Panel właściwości obiektu.
 public class ObjectPropertiesUI : MonoBehaviour
 {
+    /// \brief Panel właściwości.
     public GameObject panel;
+    /// \brief Przełącznik fizyki obiektu.
     public Toggle physicsToggle;
+    /// \brief Pole masy.
     public TMP_InputField massInput;
+    /// \brief Przełącznik źródła grawitacji.
     public Toggle gravityToggle;
+    /// \brief Sekcja grawitacji.
     public GameObject gravityFields;
+    /// \brief Pole siły źródła.
     public TMP_InputField strengthInput;
+    /// \brief Pole zasięgu.
     public TMP_InputField rangeInput;
+    /// \brief Pole odległości zmiękczania.
     public TMP_InputField minimumDistanceInput;
 
-    [Header("Newtonian controls")]
+    /// \brief Przełącznik masy źródła.
+    [Header("Grawitacja źródła")]
     public Toggle useSourceMassToggle;
-    [Header("Optional velocity controls")]
+    /// \brief Sekcja prędkości.
+    [Header("Prędkość obiektu")]
     public GameObject velocityFields;
-    public TMP_InputField velocityX, velocityY, velocityZ;
+    /// \brief Pole prędkości X.
+    public TMP_InputField velocityX;
+    /// \brief Pole prędkości Y.
+    public TMP_InputField velocityY;
+    /// \brief Pole prędkości Z.
+    public TMP_InputField velocityZ;
+    /// \brief Przycisk ustawiania prędkości.
     public Button applyVelocityButton;
 
+    /// \brief Wybrany obiekt.
     private PhysicsObject selected;
+    /// \brief Źródło wybranego obiektu.
     private GravitySource source;
+    /// \brief Trwa wczytywanie ustawień.
     private bool loading;
 
+    /// \brief Podłącza zdarzenia panelu.
     void Start()
     {
         physicsToggle.onValueChanged.AddListener(ChangePhysics);
@@ -38,6 +59,8 @@ public class ObjectPropertiesUI : MonoBehaviour
         Hide();
     }
 
+    /// \brief Pokazuje właściwości obiektu.
+    /// \param obj Wybrany obiekt.
     public void Show(PhysicsObject obj)
     {
         selected = obj;
@@ -57,6 +80,7 @@ public class ObjectPropertiesUI : MonoBehaviour
         loading = false;
     }
 
+    /// \brief Ukrywa panel właściwości.
     public void Hide()
     {
         selected = null;
@@ -67,11 +91,13 @@ public class ObjectPropertiesUI : MonoBehaviour
         if (panel != null) panel.SetActive(false);
     }
 
+    /// \brief Odświeża dostępność kontrolek.
     void UpdateControls()
     {
         gravityFields.SetActive(source.enabledGravity);
         massInput.interactable = selected.isPhysics || (source.enabledGravity && source.useSourceMass);
         strengthInput.interactable = !source.useSourceMass;
+        // Widoczność pól prędkości.
         bool showVelocity = useSourceMassToggle != null && useSourceMassToggle.isOn;
         if (velocityFields != null) velocityFields.SetActive(showVelocity);
         if (applyVelocityButton != null)
@@ -79,6 +105,8 @@ public class ObjectPropertiesUI : MonoBehaviour
                 selected.Body != null && !selected.Body.isKinematic;
     }
 
+    /// \brief Przełącza fizykę obiektu.
+    /// \param value Stan przełącznika.
     void ChangePhysics(bool value)
     {
         if (loading || !selected) return;
@@ -87,13 +115,18 @@ public class ObjectPropertiesUI : MonoBehaviour
         UpdateControls();
         RefreshVelocity();
     }
+    /// \brief Ustawia masę obiektu.
+    /// \param text Wpisana masa.
     void ChangeMass(string text)
     {
         if (loading || !selected) return;
+        // Odczytana masa.
         if (TryNumber(text, out float value)) selected.mass = Mathf.Max(0.01f, value);
         selected.ApplySettings();
         massInput.SetTextWithoutNotify(Format(selected.mass));
     }
+    /// \brief Przełącza źródło grawitacji.
+    /// \param value Stan przełącznika.
     void ChangeGravity(bool value)
     {
         if (loading || !source) return;
@@ -101,6 +134,8 @@ public class ObjectPropertiesUI : MonoBehaviour
         UpdateControls();
         if (value) RefreshVelocity();
     }
+    /// \brief Przełącza tryb grawitacji.
+    /// \param value Użycie masy źródła.
     public void ChangeSourceMassMode(bool value)
     {
         if (loading || !source) return;
@@ -108,32 +143,46 @@ public class ObjectPropertiesUI : MonoBehaviour
         UpdateControls();
         if (value) RefreshVelocity();
     }
+    /// \brief Ustawia siłę źródła.
+    /// \param text Wpisana siła.
     void ChangeStrength(string text)
     {
         if (loading || !source) return;
+        // Odczytana siła.
         if (TryNumber(text, out float value)) source.strength = Mathf.Max(0, value);
         strengthInput.SetTextWithoutNotify(Format(source.strength));
     }
+    /// \brief Ustawia zasięg źródła.
+    /// \param text Wpisany zasięg.
     void ChangeRange(string text)
     {
         if (loading || !source) return;
+        // Odczytany zasięg.
         if (TryNumber(text, out float value)) source.range = Mathf.Max(0, value);
         rangeInput.SetTextWithoutNotify(Format(source.range));
     }
+    /// \brief Ustawia odległość zmiękczania.
+    /// \param text Wpisana odległość.
     void ChangeMinimumDistance(string text)
     {
         if (loading || !source) return;
+        // Odczytana odległość.
         if (TryNumber(text, out float value)) source.minimumDistance = Mathf.Max(0.01f, value);
         minimumDistanceInput.SetTextWithoutNotify(Format(source.minimumDistance));
     }
 
+    /// \brief Ustawia prędkość obiektu.
     public void ApplyVelocity()
     {
         if (loading || !selected || useSourceMassToggle == null || !useSourceMassToggle.isOn ||
             !selected.isPhysics || selected.Body == null || selected.Body.isKinematic ||
             velocityX == null || velocityY == null || velocityZ == null) return;
+        // x — Składowa prędkości X.
+        // y — Składowa prędkości Y.
         if (!TryNumber(velocityX.text, out float x) || !TryNumber(velocityY.text, out float y) ||
+            // Składowa prędkości Z.
             !TryNumber(velocityZ.text, out float z)) { RefreshVelocity(); return; }
+        // Wektor prędkości.
         Vector3 v = new Vector3(x, y, z);
 #if UNITY_6000_0_OR_NEWER
         selected.Body.linearVelocity = v;
@@ -144,8 +193,10 @@ public class ObjectPropertiesUI : MonoBehaviour
         RefreshVelocity();
     }
 
+    /// \brief Wyświetla aktualną prędkość.
     void RefreshVelocity()
     {
+        // Wektor prędkości.
         Vector3 v = Vector3.zero;
         if (selected != null && selected.isPhysics && selected.Body != null && !selected.Body.isKinematic)
         {
@@ -160,7 +211,14 @@ public class ObjectPropertiesUI : MonoBehaviour
         if (velocityZ != null) velocityZ.SetTextWithoutNotify(Format(v.z));
     }
 
+    /// \brief Formatuje liczbę.
+    /// \param value Wartość liczbowa.
+    /// \return Tekst liczby.
     static string Format(float value) => value.ToString("G7", CultureInfo.InvariantCulture);
+    /// \brief Odczytuje liczbę.
+    /// \param text Tekst wejściowy.
+    /// \param[out] value Odczytana liczba.
+    /// \return Wynik odczytu.
     static bool TryNumber(string text, out float value)
     {
         return float.TryParse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out value)

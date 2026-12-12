@@ -2,22 +2,33 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+/// \brief Podgląd prefabu.
 public class SpawnPreview : MonoBehaviour
 {
-    [Header("Preview")]
+    /// \brief Wyświetlany prefab.
+    [Header("Podgląd")]
     public GameObject prefab;
+    /// \brief Obraz podglądu.
     public RawImage rawImage;
 
-    [Header("Settings")]
+    /// \brief Rozdzielczość tekstury podglądu.
+    [Header("Ustawienia")]
     public int textureSize = 256;
+    /// \brief Prędkość obracania podglądu.
     public float rotationSpeed = 20f;
+    /// \brief Odległość kamery podglądu.
     public float cameraDistance = 3f;
 
+    /// \brief Instancja podglądu.
     private GameObject previewObject;
+    /// \brief Rodzic podglądu.
     private GameObject previewRoot;
+    /// \brief Kamera podglądu.
     private Camera previewCamera;
+    /// \brief Tekstura renderowana podglądu.
     private RenderTexture renderTexture;
 
+    /// \brief Tworzy podgląd prefabu.
     void Start()
     {
         if (prefab == null || rawImage == null)
@@ -25,7 +36,8 @@ public class SpawnPreview : MonoBehaviour
 
         previewRoot = new GameObject("Preview_" + prefab.name);
 
-        // Keep each preview far from other previews
+        // Rozdziela podglądy w scenie.
+        // Identyfikator podglądu.
         int id = GetInstanceID() & 0xFFFF;
         previewRoot.transform.position =
             new Vector3(id * 10f, -10000f, 0f);
@@ -38,7 +50,8 @@ public class SpawnPreview : MonoBehaviour
         previewObject.transform.localPosition = Vector3.zero;
         previewObject.transform.localRotation = Quaternion.identity;
 
-        // Disable physics and simulation scripts
+        // Wyłącza fizykę podglądu.
+        // Ciało podglądu.
         foreach (Rigidbody rb in
             previewObject.GetComponentsInChildren<Rigidbody>())
         {
@@ -46,13 +59,14 @@ public class SpawnPreview : MonoBehaviour
             rb.useGravity = false;
         }
 
+        // Skrypt podglądu.
         foreach (MonoBehaviour script in
             previewObject.GetComponentsInChildren<MonoBehaviour>())
         {
             script.enabled = false;
         }
 
-        // Preview-only layer
+        // Warstwa podglądu.
         int layer = LayerMask.NameToLayer("Preview3D");
 
         if (layer < 0)
@@ -63,7 +77,7 @@ public class SpawnPreview : MonoBehaviour
 
         SetLayer(previewObject, layer);
 
-        // Create camera
+        // Obiekt kamery podglądu.
         GameObject cameraObject = new GameObject("PreviewCamera");
         cameraObject.transform.SetParent(previewRoot.transform);
 
@@ -81,7 +95,6 @@ public class SpawnPreview : MonoBehaviour
 
         cameraObject.transform.LookAt(previewObject.transform.position);
 
-        // Create individual RenderTexture
         renderTexture = new RenderTexture(
             textureSize,
             textureSize,
@@ -94,6 +107,7 @@ public class SpawnPreview : MonoBehaviour
         rawImage.texture = renderTexture;
     }
 
+    /// \brief Obraca obiekt podglądu.
     void Update()
     {
         if (previewObject != null)
@@ -106,14 +120,19 @@ public class SpawnPreview : MonoBehaviour
         }
     }
 
+    /// \brief Ustawia warstwę hierarchii.
+    /// \param obj Obiekt nadrzędny.
+    /// \param layer Numer warstwy.
     void SetLayer(GameObject obj, int layer)
     {
         obj.layer = layer;
 
+        // Obiekt potomny.
         foreach (Transform child in obj.transform)
             SetLayer(child.gameObject, layer);
     }
 
+    /// \brief Usuwa zasoby podglądu.
     void OnDestroy()
     {
         if (previewCamera != null)
